@@ -1,4 +1,5 @@
-"""Local client for the HG8145X6-6Te web administration interface."""
+"""Local client for supported Huawei OptiXstar ONTs."""
+
 from __future__ import annotations
 
 import asyncio
@@ -11,6 +12,10 @@ from urllib.parse import urlsplit
 
 import aiohttp
 from yarl import URL
+
+TELEKOM_MODEL = "HG8145X6-6TE"
+TELESUR_MODEL = "HG8145X6-12"
+SUPPORTED_MODELS = {TELEKOM_MODEL, TELESUR_MODEL}
 
 DEVICE = "/html/ssmp/deviceinfo/deviceinfo.asp"
 OPTICS = "/html/amp/opticinfo/opticinfo.asp"
@@ -205,11 +210,20 @@ class Snapshot:
     radios: dict
     native_restart: NativeRestart | None
 
+    @property
+    def read_only(self):
+        return self.model.upper() != TELEKOM_MODEL
 
-def parse_snapshot(device, optics, clients, wifi, radio_page, restart_page):
+
+def device_info(device):
     info = next(records(device, "stDeviceInfo"), [])
-    if len(info) < 5 or not info[1] or info[4].upper() != "HG8145X6-6TE":
+    if len(info) < 5 or not info[1] or info[4].upper() not in SUPPORTED_MODELS:
         raise Unsupported("Unsupported device information.")
+    return info
+
+
+def parse_snapshot(device, optics, clients="", wifi="", radio_page="", restart_page=""):
+    info = device_info(device)
     data = {}
     for key, variable in (("cpu", "cpuUsed"), ("memory", "memUsed")):
         value = scalar(device, variable)
@@ -224,6 +238,15 @@ def parse_snapshot(device, optics, clients, wifi, radio_page, restart_page):
             r"-?\d+(?:\.\d+)?", optic[index].strip()
         ):
             data[key] = float(optic[index])
+    # Only the extended 16-field OptiXstar record has a known LOS position.
+    # A missing RX value can also mean a partial response or an expired session.
+    if info[4].upper() == TELESUR_MODEL:
+        if len(optic) < 7:
+            raise RouterError("Optical diagnostics unavailable.")
+        if len(optic) == 16 and optic[15].strip() in {"0", "1"}:
+            data["los"] = optic[15].strip() == "1"
+        if optic[1].strip() and optic[1].strip() != "--":
+            data["link_status"] = optic[1].strip()
     if "function USERDevice(" in clients:
         online = [
             r[7]
@@ -277,14 +300,15 @@ class Router:
     async def reachable(self):
         async with self._connection() as session:
             front = await self._request(session, "GET", "/")
-            return unescape(scalar(front, "ProductName")).upper() == "HG8145X6-6TE"
+            return unescape(scalar(front, "ProductName")).upper() in SUPPORTED_MODELS
 
     @asynccontextmanager
-    async def _logged_in(self):
+    async def _logged_in(self, *, writing=False):
         async with self._lock, self._connection() as session:
             # Never force a login, reuse an admin's cookie, or follow a redirect with credentials.
             front = await self._request(session, "GET", "/")
-            if unescape(scalar(front, "ProductName")).upper() != "HG8145X6-6TE":
+            model = unescape(scalar(front, "ProductName")).upper()
+            if model not in SUPPORTED_MODELS or (writing and model != TELEKOM_MODEL):
                 raise Unsupported("This login page is not a supported Huawei ONT.")
             if scalar(front, "FailStat") in {"1", "2"} or scalar(
                 front, "LockLeftTime"
@@ -321,7 +345,7 @@ class Router:
             token = nonce
             try:
                 token = csrf(await self._request(session, "GET", "/index.asp"))
-                yield session, token
+                yield session, model
             finally:
                 try:
                     await self._request(
@@ -331,8 +355,14 @@ class Router:
                     _LOGGER.warning("The router did not acknowledge logout")
 
     async def snapshot(self):
-        async with self._logged_in() as (session, _):
+        async with self._logged_in() as (session, model):
             device = await self._request(session, "GET", DEVICE)
+            info = device_info(device)
+            if info[4].upper() != model:
+                raise Unsupported("Inconsistent Huawei model information.")
+            if model == TELESUR_MODEL:
+                optics = await self._request(session, "GET", OPTICS)
+                return parse_snapshot(device, optics)
 
             async def optional(method, path):
                 try:
@@ -351,11 +381,10 @@ class Router:
             )
 
     async def _verify_target(self, session):
-        if self.expected_serial is None:
-            return
-        page = await self._request(session, "GET", DEVICE)
-        info = next(records(page, "stDeviceInfo"), [])
-        if len(info) < 2 or info[1] != self.expected_serial:
+        info = device_info(await self._request(session, "GET", DEVICE))
+        if info[4].upper() != TELEKOM_MODEL:
+            raise Unsupported("This model only supports monitoring.")
+        if self.expected_serial is not None and info[1] != self.expected_serial:
             raise RouterError("The address belongs to another router.")
 
     async def change_guest(self, slot, expected_name, *, enabled=None, name=None):
@@ -365,7 +394,7 @@ class Router:
             not name.strip() or len(name.encode()) > 32 or not name.isprintable()
         ):
             raise RouterError("SSID must contain 1 to 32 bytes of printable text.")
-        async with self._logged_in() as (session, _):
+        async with self._logged_in(writing=True) as (session, _):
             await self._verify_target(session)
             page = await self._request(session, "GET", WIFI)
             current = profiles(page).get(slot)
@@ -416,7 +445,7 @@ class Router:
     async def set_radio(self, band, enabled):
         if band not in {"2g", "5g"} or not isinstance(enabled, bool):
             raise RouterError("Select a supported Wi-Fi band.")
-        async with self._logged_in() as (session, _):
+        async with self._logged_in(writing=True) as (session, _):
             await self._verify_target(session)
 
             async def read():
@@ -475,7 +504,7 @@ class Router:
             for key, v in changes.items()
         ):
             raise RouterError("Invalid router restart setting.")
-        async with self._logged_in() as (session, _):
+        async with self._logged_in(writing=True) as (session, _):
             await self._verify_target(session)
             page = await self._request(session, "GET", AUTO_REBOOT)
             current = native_restart(page)
@@ -517,7 +546,7 @@ class Router:
             )
 
     async def reboot(self):
-        async with self._logged_in() as (session, _):
+        async with self._logged_in(writing=True) as (session, _):
             await self._verify_target(session)
             page = await self._request(session, "GET", MAINTENANCE)
             if (

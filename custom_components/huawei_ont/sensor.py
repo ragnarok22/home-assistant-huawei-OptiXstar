@@ -19,6 +19,7 @@ SENSORS = {
     "last_detail": (None, SensorDeviceClass.TIMESTAMP, "mdi:clock-check-outline"),
     "cpu": (PERCENTAGE, None, "mdi:cpu-64-bit"),
     "memory": (PERCENTAGE, None, "mdi:memory"),
+    "link_status": (None, None, "mdi:transit-connection-variant"),
     "pon": (None, None, "mdi:connection"),
     "tx": ("dBm", None, "mdi:upload-network"),
     "rx": ("dBm", None, "mdi:download-network"),
@@ -43,7 +44,15 @@ SENSORS = {
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(RouterSensor(entry.runtime_data, key) for key in SENSORS)
+    coordinator = entry.runtime_data
+    skip = (
+        {"wifi_clients", "wired_clients"}
+        if coordinator.sample.read_only
+        else {"link_status"}
+    )
+    async_add_entities(
+        RouterSensor(coordinator, key) for key in SENSORS if key not in skip
+    )
 
 
 class RouterSensor(RouterEntity, SensorEntity):
@@ -57,7 +66,7 @@ class RouterSensor(RouterEntity, SensorEntity):
             self._attr_device_class,
             self._attr_icon,
         ) = SENSORS[key]
-        if key not in {"pon", "last_detail"}:
+        if key not in {"pon", "last_detail", "link_status"}:
             self._attr_state_class = SensorStateClass.MEASUREMENT
 
     @property

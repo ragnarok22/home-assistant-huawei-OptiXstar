@@ -1,5 +1,5 @@
 {
-  "title": "Telekom Huawei ONT",
+  "title": "Huawei OptiXstar ONT",
   "config": {
     "step": {
       "user": {
@@ -63,10 +63,11 @@
         }
       },
       "monitor": {
-        "title": "LAN checks",
+        "title": "Monitoring",
         "data": {
-          "interval": "LAN check interval (minutes)"
-        }
+          "interval": "Polling interval (minutes)"
+        },
+        "description": "On HG8145X6-12 this interval applies to LAN and optical readings. On HG8145X6-6Te optical readings remain approximately hourly."
       },
       "router": {
         "title": "After days of uptime",
@@ -152,11 +153,17 @@
       },
       "last_detail": {
         "name": "Last diagnostic reading"
+      },
+      "link_status": {
+        "name": "Optical link status"
       }
     },
     "binary_sensor": {
       "reachable": {
         "name": "Router connectivity"
+      },
+      "los": {
+        "name": "Loss of optical signal"
       }
     },
     "button": {
