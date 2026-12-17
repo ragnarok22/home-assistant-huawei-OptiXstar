@@ -4,12 +4,11 @@ from .entity import RouterEntity
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities(
-        [
-            RouterButton(entry.runtime_data, "refresh"),
-            RouterButton(entry.runtime_data, "reboot"),
-        ]
-    )
+    coordinator = entry.runtime_data
+    buttons = [RouterButton(coordinator, "refresh")]
+    if not coordinator.sample.read_only:
+        buttons.append(RouterButton(coordinator, "reboot"))
+    async_add_entities(buttons)
 
 
 class RouterButton(RouterEntity, ButtonEntity):

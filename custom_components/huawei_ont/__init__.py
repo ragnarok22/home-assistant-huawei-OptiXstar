@@ -1,4 +1,5 @@
-"""Telekom Huawei ONT integration."""
+"""Huawei OptiXstar ONT integration."""
+
 import logging
 from datetime import timedelta
 from pathlib import Path
@@ -14,10 +15,9 @@ from .const import DOMAIN
 from .schedule import restart_due, record_restart
 from .coordinator import Coordinator
 
+MONITOR_PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.BUTTON]
 PLATFORMS = [
-    Platform.BINARY_SENSOR,
-    Platform.SENSOR,
-    Platform.BUTTON,
+    *MONITOR_PLATFORMS,
     Platform.NUMBER,
     Platform.TIME,
     Platform.SWITCH,
@@ -40,7 +40,8 @@ async def async_setup_entry(hass, entry):
     coordinator = Coordinator(hass, entry, cache.pop(entry.unique_id, None))
     entry.runtime_data = coordinator
     await coordinator.async_config_entry_first_refresh()
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    platforms = MONITOR_PLATFORMS if coordinator.sample.read_only else PLATFORMS
+    await hass.config_entries.async_forward_entry_setups(entry, platforms)
 
     if entry.data.get("last_restart_date") and "restart_runs" not in entry.data:
         hass.config_entries.async_update_entry(
@@ -67,6 +68,9 @@ async def async_setup_entry(hass, entry):
 
     entry.async_on_unload(entry.add_update_listener(options_updated))
 
+    if coordinator.sample.read_only:
+        return True
+
     async def scheduled_restart(now):
         local = dt_util.as_local(now)
         if not restart_due(entry.options, entry.data, local):
@@ -85,4 +89,5 @@ async def async_setup_entry(hass, entry):
 
 
 async def async_unload_entry(hass, entry):
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    platforms = MONITOR_PLATFORMS if entry.runtime_data.sample.read_only else PLATFORMS
+    return await hass.config_entries.async_unload_platforms(entry, platforms)

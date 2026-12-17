@@ -1,4 +1,5 @@
 """Set up or reconfigure a router from Devices & services."""
+
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
@@ -8,11 +9,9 @@ from homeassistant.helpers import selector
 
 from .const import (
     DAYS,
-    DEFAULT_HOST,
-    DEFAULT_PASSWORD,
-    DEFAULT_USERNAME,
     DOMAIN,
     INTERVALS,
+    OPTICAL_INTERVALS,
 )
 from .schedule import CLOCK, normalize_periods, periods_for
 from .router import (
@@ -80,18 +79,13 @@ class HuaweiFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     title=f"Huawei {sample.model}", data=data
                 )
         old = values or (entry.data if entry else {})
-        password_field = (
-            vol.Required(CONF_PASSWORD, default=DEFAULT_PASSWORD)
-            if step == "user" and values is None
-            else vol.Required(CONF_PASSWORD)
-        )
         schema = vol.Schema(
             {
-                vol.Required(CONF_HOST, default=old.get(CONF_HOST, DEFAULT_HOST)): str,
+                vol.Required(CONF_HOST, default=old.get(CONF_HOST, vol.UNDEFINED)): str,
                 vol.Required(
-                    CONF_USERNAME, default=old.get(CONF_USERNAME, DEFAULT_USERNAME)
+                    CONF_USERNAME, default=old.get(CONF_USERNAME, vol.UNDEFINED)
                 ): str,
-                password_field: selector.TextSelector(
+                vol.Required(CONF_PASSWORD): selector.TextSelector(
                     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
                 ),
             }
@@ -105,7 +99,14 @@ class HuaweiFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class RouterOptions(config_entries.OptionsFlow):
+    @property
+    def read_only(self):
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        return coordinator is None or coordinator.sample.read_only
+
     async def async_step_init(self, user_input=None):
+        if self.read_only:
+            return await self.async_step_monitor(user_input)
         return self.async_show_menu(
             step_id="init", menu_options=["weekly", "router", "monitor"]
         )
@@ -123,7 +124,11 @@ class RouterOptions(config_entries.OptionsFlow):
                     vol.Required(
                         "interval", default=options.get("interval", "15")
                     ): selector.SelectSelector(
-                        selector.SelectSelectorConfig(options=list(INTERVALS))
+                        selector.SelectSelectorConfig(
+                            options=list(
+                                OPTICAL_INTERVALS if self.read_only else INTERVALS
+                            )
+                        )
                     )
                 }
             ),
@@ -133,7 +138,8 @@ class RouterOptions(config_entries.OptionsFlow):
         entry = self.config_entry
         coordinator = getattr(entry, "runtime_data", None)
         if (
-            coordinator is None
+            self.read_only
+            or coordinator is None
             or not coordinator.online
             or not coordinator.fresh
             or not coordinator.sample.native_restart
@@ -198,6 +204,8 @@ class RouterOptions(config_entries.OptionsFlow):
         )
 
     async def async_step_weekly(self, user_input=None):
+        if self.read_only:
+            return self.async_abort(reason="router_unavailable")
         entry = self.config_entry
         if user_input is None:
             self._baseline = dict(entry.options)

@@ -1,4 +1,5 @@
-"""Short admin sessions for hourly diagnostics and explicit actions."""
+"""Short sessions for optical diagnostics and explicit actions."""
+
 import asyncio
 from dataclasses import replace
 from datetime import timedelta
@@ -72,7 +73,12 @@ class Coordinator(DataUpdateCoordinator):
                 if self.sample:
                     return self.sample
             try:
-                if self.last_read is not None and monotonic() - self.last_read < 3600:
+                if (
+                    self.sample is not None
+                    and not self.sample.read_only
+                    and self.last_read is not None
+                    and monotonic() - self.last_read < 3600
+                ):
                     self.online = await self.router.reachable()
                 else:
                     await self._read()
@@ -80,6 +86,8 @@ class Coordinator(DataUpdateCoordinator):
                 raise ConfigEntryAuthFailed(str(exc)) from exc
             except SessionBusy as exc:
                 self.online = True
+                if self.sample and self.sample.read_only:
+                    self.last_read = None
                 if self.sample is None:
                     raise UpdateFailed(str(exc)) from exc
             except RouterError as exc:
@@ -92,12 +100,16 @@ class Coordinator(DataUpdateCoordinator):
         sample = await self.router.snapshot()
         if sample.serial != self.config_entry.unique_id:
             raise RouterError("The address belongs to another router.")
+        if self.sample and sample.model.upper() != self.sample.model.upper():
+            raise RouterError("The device model has changed.")
         self.sample = sample
         self.last_read = monotonic()
         self.last_detail = dt_util.utcnow()
         self.online = True
 
     async def action(self, action, *args, **kwargs):
+        if self.sample.read_only and action != "refresh":
+            raise HomeAssistantError("This model only supports monitoring.")
         async with self.guard:
             try:
                 if action == "refresh":
@@ -129,5 +141,9 @@ class Coordinator(DataUpdateCoordinator):
                 self.async_set_updated_data(self.sample)
                 raise HomeAssistantError(str(exc)) from exc
             except RouterError as exc:
+                if self.sample.read_only:
+                    self.last_read = None
+                    self.online = isinstance(exc, SessionBusy)
+                    self.async_set_updated_data(self.sample)
                 raise HomeAssistantError(str(exc)) from exc
             self.async_set_updated_data(self.sample)

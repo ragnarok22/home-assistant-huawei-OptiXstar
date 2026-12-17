@@ -1,4 +1,5 @@
 """Exercise the same options forms used by the integration page and dashboard."""
+
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
@@ -26,7 +27,7 @@ class RestartForms(IsolatedAsyncioTestCase):
     def setUp(self):
         self.policy = NativeRestart(False, 15, 120, 330, 30, 1000)
         self.runtime = SimpleNamespace(
-            sample=SimpleNamespace(native_restart=self.policy),
+            sample=SimpleNamespace(native_restart=self.policy, read_only=False),
             online=True,
             fresh=True,
             action=AsyncMock(),
@@ -76,4 +77,13 @@ class RestartForms(IsolatedAsyncioTestCase):
         self.flow.entry.options = saved["data"]
         after = await self.flow.async_step_monitor({"interval": "30"})
         self.assertEqual(after["data"], {**saved["data"], "interval": "30"})
+        self.runtime.action.assert_not_awaited()
+
+    async def test_read_only_options(self):
+        self.runtime.sample.read_only = True
+        form = await self.flow.async_step_init()
+        self.assertEqual(form["step_id"], "monitor")
+        self.assertEqual(form["data_schema"]({"interval": "5"}), {"interval": "5"})
+        for step in (self.flow.async_step_weekly, self.flow.async_step_router):
+            self.assertEqual(await step(), {"reason": "router_unavailable"})
         self.runtime.action.assert_not_awaited()

@@ -1,4 +1,5 @@
 """Exercise the normal login, diagnostics and controls against a local test router."""
+
 import socket
 import unittest
 
@@ -55,6 +56,12 @@ def profile(slot, name, enabled, secured=True):
 class RouterTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.busy = self.bad_password = self.broken = self.restarted = False
+        self.model = "HG8145X6-6Te"
+        self.device_info = DEVICE_INFO
+        self.optics = (
+            'new stOpticInfo("optic","ok","2.10","\\x2d15.2","3300","39","8"),null;'
+        )
+        self.requests = []
         self.enabled = False
         self.name = "Test guest"
         self.secured = True
@@ -84,11 +91,12 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
 
     async def route(self, request):
         path = request.path
+        self.requests.append((request.method, path))
         if path == "/":
             text = (
-                "var ProductName = 'HG8145X6-6Te'; var LockLeftTime = '%s';"
+                "var ProductName = '%s'; var LockLeftTime = '%s';"
                 "var LoginTimes = '%s';"
-                % (60 if self.busy else 0, int(self.bad_password))
+                % (self.model, 60 if self.busy else 0, int(self.bad_password))
             )
         elif path == "/asp/GetRandCount.asp":
             text = "\ufeffexample_nonce"
@@ -114,11 +122,9 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
             self.logouts += 1
             text = "logged out"
         elif path == DEVICE:
-            text = "" if self.broken else DEVICE_INFO
+            text = "" if self.broken else self.device_info
         elif path == OPTICS:
-            text = (
-                'new stOpticInfo("optic","ok","2.10","\\x2d15.2","3300","39","8"),null;'
-            )
+            text = self.optics
         elif path == CLIENTS:
             text = 'function USERDevice(){} new USERDevice("d","","","","","","Online","WIFI"),null;'
         elif path == WIFI:
@@ -190,6 +196,103 @@ class RouterTests(unittest.IsolatedAsyncioTestCase):
         else:
             raise web.HTTPNotFound
         return web.Response(text=text)
+
+    def telesur(self):
+        # Synthetic device identity and a redacted, escaped 16-field optics record.
+        self.model = r"HG8145X6\x2d12"
+        self.device_info = (
+            r'new stDeviceInfo("device","TEST-SERIAL","A","V5R022C00S418","HG8145X6\x2d12"),null;'
+            'new ONTInfo("pon","test","O5"),null;'
+        )
+        self.optics = (
+            r'var opticInfos = new Array(new stOpticInfo("optic","ok","1\x2e84 \x20",'
+            r'"\x2d12\x2e90","3236","47","9","\x2d\x2d","\x2d\x2d","vendor",'
+            r'"test","date","1310","1490","20","0"),null);'
+        )
+
+    async def test_telesur_telemetry_only(self):
+        self.telesur()
+        self.assertTrue(await self.router.reachable())
+        self.requests.clear()
+        sample = await self.router.snapshot()
+        self.assertTrue(sample.read_only)
+        self.assertEqual(sample.model, "HG8145X6-12")
+        self.assertEqual(
+            sample.values,
+            {
+                "rx": -12.9,
+                "tx": 1.84,
+                "bias": 9,
+                "temperature": 47,
+                "voltage": 3236,
+                "los": False,
+                "link_status": "ok",
+                "pon": "O5",
+            },
+        )
+        self.assertEqual(
+            self.requests,
+            [
+                ("GET", "/"),
+                ("POST", "/asp/GetRandCount.asp"),
+                ("POST", "/login.cgi"),
+                ("GET", "/index.asp"),
+                ("GET", DEVICE),
+                ("GET", OPTICS),
+                ("POST", "/logout.cgi"),
+            ],
+        )
+
+    async def test_telesur_alarm_and_missing_measurements(self):
+        self.telesur()
+        self.device_info = self.device_info.replace("O5", "O1")
+        self.optics = self.optics.replace(
+            r'"ok","1\x2e84 \x20","\x2d12\x2e90"', r'"down","--","\x2d\x2d"'
+        ).replace('"20","0"', '"20","1"')
+        sample = await self.router.snapshot()
+        self.assertIs(sample.values["los"], True)
+        self.assertEqual(sample.values["pon"], "O1")
+        self.assertNotIn("rx", sample.values)
+        self.assertNotIn("tx", sample.values)
+        for tail in ('"20","--"', '"20"', '"20","1","0"'):
+            self.optics = self.optics.split('"20"')[0] + tail + "),null);"
+            self.assertNotIn("los", (await self.router.snapshot()).values)
+        self.optics = "<html>Session expired</html>"
+        with self.assertRaises(RouterError):
+            await self.router.snapshot()
+        self.assertEqual(self.logins, self.logouts)
+
+    async def test_telesur_blocks_all_controls_before_login(self):
+        self.telesur()
+        for action, args in (
+            (self.router.reboot, ()),
+            (self.router.set_radio, ("2g", True)),
+            (self.router.set_native_restart, ("days", 7)),
+        ):
+            with self.assertRaises(Unsupported):
+                await action(*args)
+        with self.assertRaises(Unsupported):
+            await self.router.change_guest(2, "Guest", enabled=True)
+        self.assertEqual(self.logins, 0)
+        self.assertEqual(self.writes, 0)
+        self.assertFalse(self.restarted)
+
+    async def test_model_mismatch_cannot_enable_controls(self):
+        self.telesur()
+        self.model = "HG8145X6-6Te"
+        with self.assertRaises(Unsupported):
+            await self.router.snapshot()
+        with self.assertRaises(Unsupported):
+            await self.router.reboot()
+        self.assertFalse(self.restarted)
+        self.assertEqual(self.logins, self.logouts)
+
+    async def test_unknown_model_no_login(self):
+        self.model = "HG8145X6-99"
+        self.assertFalse(await self.router.reachable())
+        with self.assertRaises(Unsupported):
+            await self.router.snapshot()
+        self.assertEqual(self.logins, 0)
 
     async def test_read_and_logout(self):
         self.assertTrue(await self.router.reachable())

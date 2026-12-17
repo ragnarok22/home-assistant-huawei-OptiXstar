@@ -8,19 +8,9 @@ Provereno na firmveru **V5R022C10S650** i Home Assistant Core **2026.12.1**.
 
 ## Instalacija i prijava
 
-1. U Home Assistantu **2026.11 ili novijem** otvori [Telekom Huawei ONT u Marketplace-u](https://my.home-assistant.io/redirect/marketplace_repository/?owner=krcha&repository=home-assistant-telekom-huawei-ont&category=integration). Ako se pojavi zahtev, poveži GitHub nalog.
-2. Izaberi **Install**, pa **Add integration**. [Otvori obrazac za povezivanje rutera](https://my.home-assistant.io/redirect/config_flow_start/?domain=huawei_ont)
-3. Unesi iste podatke koje koristiš za prijavu na ruter. U obrascu su već upisane sledeće vrednosti za Telekom.
+Preuzmi izvorni kôd ove grane i kopiraj direktorijum `custom_components/huawei_ont` u `config/custom_components/huawei_ont`. Restartuj Home Assistant. U **Settings → Devices & services → Add integration → Huawei OptiXstar ONT** unesi adresu i svoje podatke za prijavu. Koristi HTTPS sa pouzdanim sertifikatom ako je dostupan. Nemoj istovremeno instalirati originalnu integraciju i ovu verziju.
 
-| Adresa | Korisničko ime | Lozinka |
-| --- | --- | --- |
-| `192.168.1.1` | `admin` | `20HWont17.` |
-
-Tačka je deo lozinke. Ako uneseš samo IP adresu, podaci za prijavu se šalju nešifrovano preko HTTP-a. Koristi `https://` ako ruter podržava HTTPS i Home Assistant prihvata njegov sertifikat.
-
-Ruter ćeš naći pod **Settings → Devices & services → Telekom Huawei ONT**. Ako kasnije promeniš adresu ili lozinku, u meniju integracije izaberi **⋮ → Reconfigure**.
-
-Ako instaliraš preko **Settings → Marketplace → Add from link**, nalepi `https://github.com/krcha/home-assistant-telekom-huawei-ont`. Za ručnu instalaciju preuzmi [poslednje izdanje](https://github.com/krcha/home-assistant-telekom-huawei-ont/releases/latest), kopiraj direktorijum `huawei_ont` iz `custom_components` u `config/custom_components/`, restartuj Home Assistant i otvori obrazac za povezivanje.
+Komande opisane u nastavku važe samo za HG8145X6-6Te. HG8145X6-12 podržava samo nadzor.
 
 ## Restart rutera
 

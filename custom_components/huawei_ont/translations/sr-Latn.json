@@ -1,5 +1,5 @@
 {
-  "title": "Telekom Huawei ONT",
+  "title": "Huawei OptiXstar ONT",
   "config": {
     "step": {
       "user": {
@@ -63,10 +63,11 @@
         }
       },
       "monitor": {
-        "title": "Provere dostupnosti",
+        "title": "Nadzor",
         "data": {
-          "interval": "Provera dostupnosti (minuti)"
-        }
+          "interval": "Interval provere (minuti)"
+        },
+        "description": "HG8145X6-12 proverava i optičku vezu u ovom intervalu. HG8145X6-6Te očitava optičke podatke približno jednom na sat."
       },
       "router": {
         "title": "Posle više dana rada",
@@ -152,11 +153,17 @@
       },
       "last_detail": {
         "name": "Poslednja dijagnostika"
+      },
+      "link_status": {
+        "name": "Stanje optičke veze"
       }
     },
     "binary_sensor": {
       "reachable": {
         "name": "Dostupnost rutera"
+      },
+      "los": {
+        "name": "Gubitak optičkog signala"
       }
     },
     "button": {

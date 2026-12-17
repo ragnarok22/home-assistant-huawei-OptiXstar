@@ -1,0 +1,213 @@
+{
+  "title": "Huawei OptiXstar ONT",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conecta tu Huawei",
+        "description": "Usa la dirección y las credenciales del panel local de tu Huawei. El HG8145X6-12 funciona en modo de solo lectura.",
+        "data": {
+          "host": "Dirección del equipo",
+          "username": "Usuario",
+          "password": "Contraseña"
+        }
+      },
+      "reconfigure": {
+        "title": "Conecta tu Huawei",
+        "description": "Usa la dirección y las credenciales del panel local de tu Huawei. El HG8145X6-12 funciona en modo de solo lectura.",
+        "data": {
+          "host": "Dirección del equipo",
+          "username": "Usuario",
+          "password": "Contraseña"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Conecta tu Huawei",
+        "description": "Usa la dirección y las credenciales del panel local de tu Huawei. El HG8145X6-12 funciona en modo de solo lectura.",
+        "data": {
+          "host": "Dirección del equipo",
+          "username": "Usuario",
+          "password": "Contraseña"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se pudo leer el equipo. Comprueba la dirección y la conexión.",
+      "invalid_host": "Introduce una dirección HTTP o HTTPS sin ruta.",
+      "invalid_auth": "El equipo rechazó el usuario o la contraseña.",
+      "session_busy": "El equipo está ocupado o limita los inicios de sesión. Inténtalo cuando termine la sesión actual.",
+      "unsupported": "Este modelo o firmware no es compatible."
+    },
+    "abort": {
+      "already_configured": "Este equipo ya está configurado.",
+      "wrong_device": "La dirección pertenece a otro equipo.",
+      "reauth_successful": "Credenciales actualizadas.",
+      "reconfigure_successful": "Configuración del equipo actualizada."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ajustes del equipo",
+        "menu_options": {
+          "weekly": "Días de la semana",
+          "router": "Días de actividad",
+          "monitor": "Monitorización"
+        }
+      },
+      "weekly": {
+        "title": "Días de la semana",
+        "description": "Home Assistant usa su zona horaria local para los reinicios.",
+        "data": {
+          "restart_enabled": "Activar reinicio programado",
+          "periods": "Horarios de reinicio semanal"
+        }
+      },
+      "monitor": {
+        "title": "Monitorización",
+        "data": {
+          "interval": "Intervalo de consulta (minutos)"
+        },
+        "description": "En el HG8145X6-12, el intervalo se aplica a la red local y a la fibra. En el HG8145X6-6Te, las lecturas ópticas se mantienen aproximadamente cada hora."
+      },
+      "router": {
+        "title": "Días de actividad",
+        "description": "El equipo espera a que haya poco tráfico durante la franja indicada. Puede reiniciarse aunque Home Assistant esté desconectado.",
+        "data": {
+          "enabled": "Activar el reinicio gestionado por el equipo",
+          "days": "Días mínimos de actividad",
+          "start": "Inicio de la franja",
+          "end": "Fin de la franja"
+        }
+      }
+    },
+    "error": {
+      "select_days": "Selecciona al menos un día.",
+      "invalid_time": "Introduce la hora y los minutos.",
+      "invalid_schedule": "Comprueba los horarios de reinicio.",
+      "empty_schedule": "Añade al menos una hora antes de activar el reinicio.",
+      "invalid_days": "Introduce un entero entre 1 y 365.",
+      "invalid_window": "La hora de fin debe ser posterior al inicio y del mismo día.",
+      "router_save_failed": "El equipo no confirmó el cambio. Comprueba la conexión."
+    },
+    "abort": {
+      "schedule_changed": "La configuración cambió en otra sesión. Vuelve a abrir el formulario.",
+      "router_unavailable": "Ajustes no disponibles. Actualiza los diagnósticos y vuelve a abrir el formulario."
+    }
+  },
+  "selector": {
+    "days": {
+      "options": {
+        "mon": "Lunes",
+        "tue": "Martes",
+        "wed": "Miércoles",
+        "thu": "Jueves",
+        "fri": "Viernes",
+        "sat": "Sábado",
+        "sun": "Domingo"
+      }
+    },
+    "periods": {
+      "fields": {
+        "days": "Días",
+        "time": "Hora"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cpu": {
+        "name": "Uso de CPU"
+      },
+      "memory": {
+        "name": "Uso de memoria"
+      },
+      "pon": {
+        "name": "Registro GPON"
+      },
+      "tx": {
+        "name": "Potencia óptica de transmisión"
+      },
+      "rx": {
+        "name": "Potencia óptica de recepción"
+      },
+      "voltage": {
+        "name": "Voltaje del módulo óptico"
+      },
+      "temperature": {
+        "name": "Temperatura del módulo óptico"
+      },
+      "bias": {
+        "name": "Corriente de polarización del láser"
+      },
+      "wifi_clients": {
+        "name": "Clientes Wi-Fi"
+      },
+      "wired_clients": {
+        "name": "Clientes por cable"
+      },
+      "packet_loss": {
+        "name": "Pérdida de paquetes en la red local"
+      },
+      "round_trip_time": {
+        "name": "Tiempo de ida y vuelta en la red local"
+      },
+      "last_detail": {
+        "name": "Última lectura de diagnóstico"
+      },
+      "link_status": {
+        "name": "Estado del enlace óptico"
+      }
+    },
+    "binary_sensor": {
+      "reachable": {
+        "name": "Conectividad del equipo"
+      },
+      "los": {
+        "name": "Pérdida de señal óptica"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Actualizar diagnósticos"
+      },
+      "reboot": {
+        "name": "Reiniciar el equipo"
+      }
+    },
+    "switch": {
+      "guest_wifi": {
+        "name": "Wi-Fi de invitados {slot}"
+      },
+      "restart_schedule": {
+        "name": "Programación de reinicios"
+      },
+      "wifi_radio_2g": {
+        "name": "Wi-Fi de 2,4 GHz"
+      },
+      "wifi_radio_5g": {
+        "name": "Wi-Fi de 5 GHz"
+      },
+      "native_restart": {
+        "name": "Reinicio gestionado por el equipo"
+      }
+    },
+    "text": {
+      "guest_ssid": {
+        "name": "Nombre de la red de invitados {slot}"
+      }
+    },
+    "number": {
+      "native_restart_days": {
+        "name": "Días mínimos de actividad antes del reinicio"
+      }
+    },
+    "time": {
+      "native_restart_start": {
+        "name": "Inicio de la franja de reinicio automático"
+      },
+      "native_restart_end": {
+        "name": "Fin de la franja de reinicio automático"
+      }
+    }
+  }
+}

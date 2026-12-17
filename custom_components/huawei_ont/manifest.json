@@ -1,18 +1,18 @@
 {
   "domain": "huawei_ont",
-  "name": "Telekom Huawei ONT",
+  "name": "Huawei OptiXstar ONT",
   "codeowners": [
-    "@krcha"
+    "@ragnarok22"
   ],
   "config_flow": true,
-  "documentation": "https://github.com/krcha/home-assistant-telekom-huawei-ont",
+  "documentation": "https://github.com/ragnarok22/home-assistant-huawei-OptiXstar",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/krcha/home-assistant-telekom-huawei-ont/issues",
+  "issue_tracker": "https://github.com/ragnarok22/home-assistant-huawei-OptiXstar/issues",
   "requirements": [
     "icmplib==3.0.4"
   ],
-  "version": "1.4.0",
+  "version": "1.5.0b1",
   "dependencies": [
     "frontend",
     "http"

@@ -1,33 +1,34 @@
-# Telekom Huawei ONT for Home Assistant
+# Huawei OptiXstar ONT for Home Assistant
 
-[Uputstvo na srpskom](README.sr.md)
+[Español](README.es.md) · [Srpski — HG8145X6-6Te](README.sr.md)
 
-Monitor the fiber link, switch Wi-Fi bands on or off, and schedule restarts on the Telekom Srbija **Huawei HG8145X6-6Te**. Home Assistant connects directly over your LAN without an MQTT broker.
+Local monitoring over the Huawei web interface, without a cloud account, MQTT or Telnet. This fork of [Telekom Huawei ONT](https://github.com/krcha/home-assistant-telekom-huawei-ont) retains the original MIT license and the `huawei_ont` integration domain. Use only one of the two integrations on a Home Assistant instance.
 
-Tested with firmware **V5R022C10S650** and Home Assistant Core **2026.12.1**.
-
-<!-- ha-marketplace:exclude-start -->
-## Install from GitHub
-
-1. In Home Assistant **2026.11 or later**, open [Telekom Huawei ONT in the Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=krcha&repository=home-assistant-telekom-huawei-ont&category=integration). If prompted, connect your GitHub account.
-2. Choose **Install**, then **Add integration**. [Open the router setup form](https://my.home-assistant.io/redirect/config_flow_start/?domain=huawei_ont)
-
-You can also paste `https://github.com/krcha/home-assistant-telekom-huawei-ont` into **Settings → Marketplace → Add from link**. For a manual install, copy `custom_components/huawei_ont` from a [release](https://github.com/krcha/home-assistant-telekom-huawei-ont/releases/latest) into your configuration folder at `config/custom_components/huawei_ont`, then restart Home Assistant and open the setup form.
-<!-- ha-marketplace:exclude-end -->
-
-## Connect the router
-
-Enter the login for your router’s web interface. The form is prefilled for Telekom.
-
-| Address | Username | Password |
+| Model | Scope | Verification |
 | --- | --- | --- |
-| `192.168.1.1` | `admin` | `20HWont17.` |
+| HG8145X6-12 (Telesur) | Read-only monitoring | Optical record checked against V5R022C00S418. Login, device identification and logout tested with a simulator only. |
+| HG8145X6-6Te (Telekom Srbija) | Monitoring, Wi-Fi controls and restart rules | Upstream tested V5R022C10S650 with Home Assistant Core 2026.12.1. |
 
-Include the final period in the password. A bare IP address sends the login over HTTP, unencrypted. Use `https://` if your router supports it and Home Assistant trusts its certificate.
+## Install this branch
 
-Open **Settings → Devices & services → Telekom Huawei ONT** to find the router. If its address or password changes, choose **⋮ → Reconfigure** on the integration entry.
+1. Download the source for this branch. Copy only `custom_components/huawei_ont` to `config/custom_components/huawei_ont` and restart Home Assistant. If replacing another implementation, back it up first.
+2. Choose **Settings → Devices & services → Add integration → Huawei OptiXstar ONT**.
+3. Enter the local address of the ONT and its web credentials. Home Assistant must be able to reach the management interface. A bare address uses unencrypted HTTP. Prefer HTTPS with a trusted certificate if available. Keep the management interface on your local network.
+4. Close other administration sessions before setup. If the ONT refuses login, check the credentials and firmware before trying again. Never post credentials, cookies, tokens, serial numbers or complete device pages in an issue.
 
-## Restart the router
+## HG8145X6-12 monitoring
+
+Each poll checks LAN connectivity and opens a short session to read only the device and optical diagnostics. **Configure** offers 5, 10, 15, 30 or 60 minutes (default 15). **Refresh diagnostics** requests an immediate reading. This model exposes no restart, scheduler or Wi-Fi controls.
+
+Check RX and TX in dBm, voltage in mV, temperature in °C and laser bias in mA against **Optical Information**. Firmware may also provide link status, GPON registration, CPU and memory. The **Loss of optical signal** problem sensor uses the explicit LOS field of the extended optical record. Missing power or an unrecognized alarm value is unavailable. A busy session or a failed poll cannot establish fiber loss. Check the last diagnostic timestamp before interpreting a graph.
+
+LAN measurements cover the path from Home Assistant to the ONT. They do not measure packet loss on the provider’s network. Short outages can occur between polls.
+
+## HG8145X6-6Te controls and diagnostics
+
+The following controls and hourly optical polling apply only to the Telekom model.
+
+### Restart the router
 
 **Restart router** reboots it immediately and interrupts the connection. For recurring restarts, choose which device should keep the schedule.
 
@@ -51,12 +52,12 @@ entity: switch.huawei_hg8145x6_6te_restart_schedule
 
 Choose **Edit** next to the rule. For router-managed restarts, choose 7, 15, 30 days or a custom interval, then set **From** and **Until**. **Save** applies the whole rule. **Cancel** discards the draft. Changes also appear in **Configure**. Add `language: sr` to show the card in Serbian.
 
-## Wi-Fi and guest networks
+### Wi-Fi and guest networks
 
 - **Wi-Fi 2.4 GHz** and **Wi-Fi 5 GHz** switch each radio independently. Turning a band off disconnects devices and guest networks using it. If Home Assistant connects over that band, it needs another path to turn the radio back on, such as Ethernet.
 - **Guest Wi-Fi** turns an existing secondary network on or off. The adjacent name field changes its SSID (up to 32 UTF-8 bytes). To add one, create the secondary SSID on the router with WPA2-Personal and AES, then choose **Refresh diagnostics** in Home Assistant. The router’s settings determine whether guests can reach your LAN.
 
-## On the device page
+### On the device page
 
 | Readings | What they measure |
 | --- | --- |
